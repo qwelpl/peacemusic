@@ -4,10 +4,6 @@ macOS front end for Apple Music with album art visualizers and synced lyrics.
 
 Controls Music.app over Apple Events, so no developer token is needed.
 
-## Spotify
-
-Peace plays Spotify itself too, through Spotify's web player, so the Spotify app doesn't need to be open. Log in once in Settings > Spotify. Pick songs in the Spotify window, or from any Spotify app with Connect, where Peace shows up as Web Player. Whichever player starts most recently takes over the visualizers, lyrics, mini player and controls, and the other one pauses. Love, Up Next and the "…" menu stay Apple Music only.
-
 ## Modes
 
 - Turntable: record or cover, mesh background, scrolling lyrics.
