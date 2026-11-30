@@ -170,7 +170,7 @@ struct StudioNowPlayingCard: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            if store.track != nil {
+            if store.track != nil, store.isAppleMusic {
                 Button(action: store.toggleFavorite) {
                     Image(systemName: store.favorited ? "heart.fill" : "heart")
                         .font(.system(size: 15, weight: .semibold))

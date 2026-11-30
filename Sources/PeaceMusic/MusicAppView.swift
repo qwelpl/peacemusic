@@ -841,8 +841,10 @@ private struct PlayerDock: View {
     // Drops the less used buttons when the dock gets narrow, so the song name keeps its room.
     private var compactTrailing: some View {
         HStack(spacing: 6) {
-            dockButton(store.favorited ? "heart.fill" : "heart", size: 14, action: store.toggleFavorite)
-                .help("Love")
+            if store.isAppleMusic {
+                dockButton(store.favorited ? "heart.fill" : "heart", size: 14, action: store.toggleFavorite)
+                    .help("Love")
+            }
             if let item = store.currentItem {
                 MoreButton(item: item, size: 38)
                     .help("Add to Library or a Playlist")
@@ -855,8 +857,10 @@ private struct PlayerDock: View {
 
     private var fullTrailing: some View {
         HStack(spacing: 6) {
-            dockButton(store.favorited ? "heart.fill" : "heart", size: 14, action: store.toggleFavorite)
-                .help("Love")
+            if store.isAppleMusic {
+                dockButton(store.favorited ? "heart.fill" : "heart", size: 14, action: store.toggleFavorite)
+                    .help("Love")
+            }
             if let item = store.currentItem {
                 MoreButton(item: item, size: 38)
                     .help("Add to Library or a Playlist")

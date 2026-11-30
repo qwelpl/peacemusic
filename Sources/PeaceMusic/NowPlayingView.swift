@@ -221,16 +221,18 @@ struct NowPlayingView: View {
                 .foregroundStyle(.white)
                 .contentTransition(.opacity)
                 Spacer(minLength: 0)
-                PlayerButton(
-                    symbol: store.favorited ? "heart.fill" : "heart",
-                    title: store.favorited ? "Liked" : "Like",
-                    diameter: 38,
-                    iconSize: 15,
-                    isOn: store.favorited,
-                    action: store.toggleFavorite
-                )
-                .help("Favorite")
-                .opacity(chromeVisible ? 1 : 0)
+                if store.isAppleMusic {
+                    PlayerButton(
+                        symbol: store.favorited ? "heart.fill" : "heart",
+                        title: store.favorited ? "Liked" : "Like",
+                        diameter: 38,
+                        iconSize: 15,
+                        isOn: store.favorited,
+                        action: store.toggleFavorite
+                    )
+                    .help("Favorite")
+                    .opacity(chromeVisible ? 1 : 0)
+                }
                 if let item = store.currentItem {
                     MoreButton(item: item, size: 38, glass: true)
                         .help("Add to Library or a Playlist")

@@ -221,13 +221,16 @@ struct NowPlayingPanel: View {
         .songGlass(in: .rect(cornerRadius: 24, style: .continuous))
         .task(id: store.track?.id) {
             context = nil
-            guard let id = store.track?.id else { return }
+            guard let id = store.track?.id, store.isAppleMusic else { return }
             let loaded = await store.catalog.context(forSong: id) { partial in
                 withAnimation(.easeOut(duration: 0.3)) { context = partial }
             }
             withAnimation(.easeOut(duration: 0.3)) { context = loaded }
         }
         .task(id: store.track?.id) {
+            upNext = []
+            // Spotify's queue isn't readable from outside the app.
+            guard store.isAppleMusic else { return }
             while !Task.isCancelled {
                 let (entries, position) = await store.bridge.queue()
                 upNext = Array(entries.filter { $0.index > position }.prefix(6))
