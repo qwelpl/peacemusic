@@ -468,8 +468,6 @@ final class MusicAnalyzer: @unchecked Sendable {
             var bundleSize = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
             guard AudioObjectGetPropertyData(process, &bundleProperty, 0, nil, &bundleSize, &bundle) == noErr,
                   let identifier = bundle?.takeRetainedValue() as String? else { return false }
-            // The Spotify app, when that's what's playing.
-            if identifier.hasPrefix(SpotifyEngine.bundleID) { return true }
             // Peace's web player plays through WebKit helper processes, which are ours when
             // macOS holds Peace responsible for them. Safari's helpers are left out.
             guard identifier.hasPrefix("com.apple.WebKit") else { return false }
