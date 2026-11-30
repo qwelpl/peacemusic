@@ -4,6 +4,10 @@ macOS front end for Apple Music with album art visualizers and synced lyrics.
 
 Controls Music.app over Apple Events, so no developer token is needed.
 
+## Spotify
+
+Peace also follows the Spotify desktop app. Whichever player starts most recently takes over the visualizers, lyrics, mini player and controls, and the other one pauses. Love, Up Next and the "…" menu stay Apple Music only, and Spotify's repeat is on or off. On first use, allow Peace to control Spotify in System Settings > Privacy & Security > Automation.
+
 ## Modes
 
 - Turntable: record or cover, mesh background, scrolling lyrics.
