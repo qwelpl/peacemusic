@@ -50,6 +50,7 @@ struct SettingsPage: View {
                             miniPlayerSection
                             performance
                             account
+                            spotifyAccount
                         }
                         .padding(.horizontal, Layout.gutter)
                         .frame(maxWidth: 900, alignment: .leading)
@@ -192,6 +193,24 @@ struct SettingsPage: View {
                     PillButton(title: "Sign Out", action: store.signOut)
                 } else {
                     PillButton(title: "Sign In", action: store.signIn)
+                }
+            }
+        }
+    }
+}
+
+extension SettingsPage {
+    fileprivate var spotifyAccount: some View {
+        SettingsCard(title: "Spotify", symbol: "dot.radiowaves.left.and.right") {
+            SettingsRow(
+                title: store.spotifyStatus == .ok ? "Logged in" : "Not logged in",
+                detail: "Peace plays Spotify itself, without the Spotify app. Pick songs in its window, or send them to Peace from any Spotify app with Connect."
+            ) {
+                HStack(spacing: 8) {
+                    PillButton(title: store.spotifyStatus == .ok ? "Open Spotify" : "Log In", action: store.openSpotify)
+                    if store.spotifyStatus == .ok {
+                        PillButton(title: "Log Out", action: store.signOutSpotify)
+                    }
                 }
             }
         }
