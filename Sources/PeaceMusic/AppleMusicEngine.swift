@@ -370,7 +370,6 @@ final class AppleMusicEngine: NSObject {
     }
 
     func playPause() { send("music.isPlaying ? music.pause() : await music.play()") }
-    func pause() { send("music.pause()") }
     func next() { send("await music.skipToNextItem()") }
     func previous() { send("music.currentPlaybackTime > 3 ? await music.seekToTime(0) : await music.skipToPreviousItem()") }
     func seek(to seconds: Double) { send("await music.seekToTime(seconds)", ["seconds": seconds]) }

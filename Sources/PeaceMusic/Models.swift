@@ -41,10 +41,6 @@ struct Playlist: Identifiable, Hashable {
     let trackCount: Int
 }
 
-enum PlaybackSource {
-    case appleMusic, spotify
-}
-
 enum BridgeStatus: Equatable {
     case ok
     case loading

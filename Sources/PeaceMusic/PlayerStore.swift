@@ -12,9 +12,6 @@ final class PlayerStore {
     private(set) var repeatMode: RepeatMode = .off
     private(set) var favorited = false
     private(set) var status: BridgeStatus = .loading
-    private(set) var spotifyStatus: BridgeStatus = .signedOut
-    // Whichever player started most recently: Peace's Apple Music player or its Spotify one.
-    private(set) var source: PlaybackSource = .appleMusic
 
     private(set) var artwork: NSImage?
     private(set) var meshColors: [Color] = Palette.fallback {
@@ -35,13 +32,11 @@ final class PlayerStore {
     var removedItems: Set<String> = []
 
     var isPlaying: Bool { state == .playing }
-    // Love, the "…" menu, Up Next and song details all go through Apple Music.
-    var isAppleMusic: Bool { source == .appleMusic }
 
     // The playing song as a catalog or library item, so Peace's menu can add it to the
     // library or a playlist. Library songs have ids starting "i.".
     var currentItem: MediaItem? {
-        guard let track, isAppleMusic else { return nil }
+        guard let track else { return nil }
         return MediaItem([
             "id": track.id,
             "type": track.id.hasPrefix("i.") ? "library-songs" : "songs",
@@ -57,7 +52,6 @@ final class PlayerStore {
     }
 
     let bridge = AppleMusicEngine()
-    let spotify = SpotifyEngine()
     let isDemo = CommandLine.arguments.contains { $0.hasPrefix("--demo") }
 
     private let lyricsClient = LyricsClient()
@@ -67,8 +61,6 @@ final class PlayerStore {
     private var commandGuardUntil = Date.distantPast
     private var started = false
     private var syncMessageTask: Task<Void, Never>?
-    private var lastAppleState: PlayState = .stopped
-    private var lastSpotifyState: PlayState = .stopped
     private static let lyricLeadTime = 0.1
     // How far ahead of the audio the lyrics run, including the per-song nudge.
     var lyricLead: Double { Self.lyricLeadTime + lyricOffset }
@@ -83,10 +75,6 @@ final class PlayerStore {
                 Task { @MainActor in await self?.poll() }
             }
             bridge.start()
-            spotify.onChange = { [weak self] in
-                Task { @MainActor in await self?.poll() }
-            }
-            if spotify.isEnabled { spotify.start() }
             Task {
                 while true {
                     await poll()
@@ -120,35 +108,7 @@ final class PlayerStore {
             bridge.fetchSnapshot { continuation.resume(returning: ($0, $1)) }
         }
         status = newStatus
-        spotifyStatus = spotify.status
-        let spotifySnapshot = spotify.fetchSnapshot()
-        pickSource(apple: snapshot?.state ?? .stopped, spotify: spotifySnapshot)
-        switch source {
-        case .appleMusic: if let snapshot { apply(snapshot) }
-        case .spotify: apply(spotifySnapshot)
-        }
-    }
-
-    // The player that just started takes over, and the other one pauses so they don't
-    // play over each other. Otherwise Peace stays with the last one, unless it has
-    // nothing loaded and the other does.
-    private func pickSource(apple: PlayState, spotify spotifySnapshot: PlayerSnapshot) {
-        let spotifyState = spotifySnapshot.state
-        let appleStarted = apple == .playing && lastAppleState != .playing
-        let spotifyStarted = spotifyState == .playing && lastSpotifyState != .playing
-        lastAppleState = apple
-        lastSpotifyState = spotifyState
-        if spotifyStarted, !appleStarted {
-            source = .spotify
-            if apple == .playing { bridge.pause() }
-        } else if appleStarted {
-            source = .appleMusic
-            if spotifyState == .playing { spotify.pause() }
-        } else if source == .spotify, spotifySnapshot.track == nil {
-            source = .appleMusic
-        } else if source == .appleMusic, track == nil, spotifySnapshot.track != nil {
-            source = .spotify
-        }
+        if let snapshot { apply(snapshot) }
     }
 
     private func apply(_ snapshot: PlayerSnapshot) {
@@ -204,11 +164,8 @@ final class PlayerStore {
 
     private func loadArtwork(for current: Track) {
         Task {
-            let local: Data? = switch source {
-            case .appleMusic: await withCheckedContinuation { continuation in
+            let local: Data? = await withCheckedContinuation { continuation in
                 bridge.fetchCurrentArtwork { continuation.resume(returning: $0) }
-            }
-            case .spotify: await spotify.fetchCurrentArtwork()
             }
             var image = local.flatMap(NSImage.init(data:))
             if image == nil {
@@ -225,13 +182,10 @@ final class PlayerStore {
         lyricsSource = nil
         Task {
             let bridge = bridge
-            // Apple's syllable lyrics need an Apple Music id; Spotify songs use the other sources.
-            let apple = isAppleMusic
-            let (result, source) = await lyricsClient.lyrics(for: current) { apple ? await bridge.syllableLyrics(for: $0.id) : nil }
+            let (result, source) = await lyricsClient.lyrics(for: current) { await bridge.syllableLyrics(for: $0.id) }
             guard track?.id == current.id else { return }
             lyrics = result
             lyricsSource = source
-            guard apple else { return }
             // Fetch the next songs' lyrics now, so they're ready the moment each one starts.
             for upcoming in await bridge.upcoming(3) where track?.id == current.id {
                 _ = await lyricsClient.lyrics(for: upcoming) { await bridge.syllableLyrics(for: $0.id) }
@@ -282,80 +236,48 @@ final class PlayerStore {
         let position = position()
         state = isPlaying ? .paused : .playing
         setAnchor(position)
-        guard !isDemo else { return }
-        switch source {
-        case .appleMusic: bridge.playPause()
-        case .spotify: spotify.playPause()
-        }
+        if !isDemo { bridge.playPause() }
     }
 
     func next() {
-        guard !isDemo else { return }
-        switch source {
-        case .appleMusic: bridge.next()
-        case .spotify: spotify.next()
-        }
+        if !isDemo { bridge.next() }
     }
 
     func previous() {
-        if isDemo { return setAnchor(0) }
-        switch source {
-        case .appleMusic: bridge.previous()
-        case .spotify: spotify.previous()
-        }
+        if isDemo { setAnchor(0) } else { bridge.previous() }
     }
 
     func seek(to seconds: Double) {
         guardLocalState()
         setAnchor(seconds)
-        guard !isDemo else { return }
-        switch source {
-        case .appleMusic: bridge.seek(to: seconds)
-        case .spotify: spotify.seek(to: seconds)
-        }
+        if !isDemo { bridge.seek(to: seconds) }
     }
 
     func setVolume(_ value: Double) {
         guardLocalState()
         volume = value
-        guard !isDemo else { return }
-        switch source {
-        case .appleMusic: bridge.setVolume(value)
-        case .spotify: spotify.setVolume(value)
-        }
+        if !isDemo { bridge.setVolume(value) }
     }
 
     func toggleShuffle() {
         guardLocalState()
         shuffle.toggle()
-        guard !isDemo else { return }
-        switch source {
-        case .appleMusic: bridge.setShuffle(shuffle)
-        case .spotify: spotify.setShuffle(shuffle)
-        }
+        if !isDemo { bridge.setShuffle(shuffle) }
     }
 
     func cycleRepeat() {
         guardLocalState()
         repeatMode = repeatMode.next
-        guard !isDemo else { return }
-        switch source {
-        case .appleMusic: bridge.setRepeat(repeatMode)
-        case .spotify: spotify.setRepeat(repeatMode)
-        }
+        if !isDemo { bridge.setRepeat(repeatMode) }
     }
 
     func toggleFavorite() {
-        guard isAppleMusic else { return }
         guardLocalState()
         favorited.toggle()
         if !isDemo { bridge.setFavorited(favorited) }
     }
 
     func signIn() { bridge.showSignIn() }
-    // Opens Spotify's web player in a window, to log in or pick something to play.
-    func openSpotify() { spotify.showWindow() }
-    func signOutSpotify() { spotify.signOut() }
     func signOut() { bridge.signOut() }
 
     // MARK: Library
