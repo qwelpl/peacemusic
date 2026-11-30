@@ -12,7 +12,8 @@ final class PlayerStore {
     private(set) var repeatMode: RepeatMode = .off
     private(set) var favorited = false
     private(set) var status: BridgeStatus = .loading
-    // Whichever player started most recently: Peace's own Apple Music player or the Spotify app.
+    private(set) var spotifyStatus: BridgeStatus = .signedOut
+    // Whichever player started most recently: Peace's Apple Music player or its Spotify one.
     private(set) var source: PlaybackSource = .appleMusic
 
     private(set) var artwork: NSImage?
@@ -85,7 +86,7 @@ final class PlayerStore {
             spotify.onChange = { [weak self] in
                 Task { @MainActor in await self?.poll() }
             }
-            spotify.start()
+            if spotify.isEnabled { spotify.start() }
             Task {
                 while true {
                     await poll()
@@ -119,6 +120,7 @@ final class PlayerStore {
             bridge.fetchSnapshot { continuation.resume(returning: ($0, $1)) }
         }
         status = newStatus
+        spotifyStatus = spotify.status
         let spotifySnapshot = spotify.fetchSnapshot()
         pickSource(apple: snapshot?.state ?? .stopped, spotify: spotifySnapshot)
         switch source {
@@ -336,8 +338,6 @@ final class PlayerStore {
     func cycleRepeat() {
         guardLocalState()
         repeatMode = repeatMode.next
-        // Spotify has no repeat one to step through.
-        if source == .spotify, repeatMode == .one { repeatMode = .off }
         guard !isDemo else { return }
         switch source {
         case .appleMusic: bridge.setRepeat(repeatMode)
@@ -353,6 +353,9 @@ final class PlayerStore {
     }
 
     func signIn() { bridge.showSignIn() }
+    // Opens Spotify's web player in a window, to log in or pick something to play.
+    func openSpotify() { spotify.showWindow() }
+    func signOutSpotify() { spotify.signOut() }
     func signOut() { bridge.signOut() }
 
     // MARK: Library
